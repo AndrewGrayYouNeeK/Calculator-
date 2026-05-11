@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { evaluate } from 'mathjs'
+import { evaluate } from 'mathjs/number'
 import './App.css'
 
 const buttonRows = [
