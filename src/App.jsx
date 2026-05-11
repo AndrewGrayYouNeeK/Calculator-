@@ -106,7 +106,7 @@ function App() {
     }
 
     setHistory((current) => [
-      { expression, result: preview.value },
+      { id: crypto.randomUUID(), expression, result: preview.value },
       ...current.slice(0, 5),
     ])
     setExpression(preview.value)
@@ -225,7 +225,7 @@ function App() {
               <li className="history-empty">No calculations yet.</li>
             ) : (
               history.map((entry) => (
-                <li key={`${entry.expression}-${entry.result}`}>
+                <li key={entry.id}>
                   <button
                     type="button"
                     className="history-item"
