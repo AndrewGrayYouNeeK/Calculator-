@@ -61,7 +61,7 @@ const FUNCS = {
   log2: (m, x) => { need(x > 0, 'Logarithm needs a positive number'); return Math.log2(x) },
   exp: (m, x) => Math.exp(x), abs: (m, x) => Math.abs(x),
   floor: (m, x) => Math.floor(x), ceil: (m, x) => Math.ceil(x), trunc: (m, x) => Math.trunc(x),
-  round: (m, x, d = 0) => Math.round(x * 10 ** d) / 10 ** d, sign: (m, x) => Math.sign(x),
+  round: (m, x, d = 0) => { need(Number.isInteger(d) && d >= 0 && d <= 100, 'round: digits must be a whole number from 0 to 100'); const k = 10 ** Math.min(d, 15); return d > 15 ? x : Math.round(x * k) / k }, sign: (m, x) => Math.sign(x),
   fact: (m, x) => factorial(x), nPr: (m, n, r) => nPr(n, r), nCr: (m, n, r) => nCr(n, r),
   npr: (m, n, r) => nPr(n, r), ncr: (m, n, r) => nCr(n, r),
   gcd: (m, ...xs) => gcdList(xs), lcm: (m, ...xs) => lcmList(xs),
@@ -110,6 +110,7 @@ export function tokenize(src) {
 export function evaluate(src, ctx = {}) {
   const mode = ctx.angle || 'rad'
   const vars = ctx.vars || {}
+  if (String(src).length > 2000) throw new CalcError('Expression is too long')
   const toks = tokenize(src)
   if (!toks.length) throw new CalcError('Empty expression')
   let p = 0
@@ -124,8 +125,12 @@ export function evaluate(src, ctx = {}) {
     let v = parseMul()
     while (isOp('+') || isOp('-')) {
       const o = toks[p++].v
+      const start = p
       const r = parseMul()
-      v = o === '+' ? v + r : v - r
+      // "100 + 10%" means 100 + 10% of 100 (like a handheld calculator); a lone "10%" is just 0.1
+      const isPercentLiteral = p - start === 2 && toks[start].t === 'num' && toks[start + 1].v === '%'
+      const amount = isPercentLiteral ? v * r : r
+      v = o === '+' ? v + amount : v - amount
     }
     return v
   }
@@ -195,7 +200,11 @@ export function evaluate(src, ctx = {}) {
     throw new CalcError('Unexpected "' + tk.v + '"')
   }
 
-  const v = parseAdd()
+  let v
+  try { v = parseAdd() } catch (e) {
+    if (e instanceof RangeError) throw new CalcError('Expression is too deeply nested')
+    throw e
+  }
   if (p < toks.length) throw new CalcError('Unexpected "' + toks[p].v + '"')
   if (Number.isNaN(v)) throw new CalcError('Result is not a number')
   return v

@@ -38,6 +38,7 @@ export default [
     fields: [F.num('P', 'Loan amount ($)', 20000), F.num('rate', 'Interest rate (APR %)', 6.5), F.num('years', 'Term (years)', 5), F.num('extra', 'Extra monthly payment ($)', 0)],
     run(v) {
       req(v.P, v.rate, v.years); check(v.P > 0 && v.years > 0, 'Amount and term must be positive')
+      check(v.years <= 100, 'Term can be at most 100 years')
       const a = amortize(v.P, v.rate, Math.round(v.years * 12), given(v.extra) ? v.extra : 0)
       return {
         rows: [row('Monthly payment', money(a.payment), { primary: true }), row('Total interest', money(a.totalInterest)), row('Total paid', money(v.P + a.totalInterest)), row('Paid off in', yrs(a.months))],
@@ -56,6 +57,7 @@ export default [
       req(v.price, v.down, v.rate, v.years)
       const loan = v.price * (1 - v.down / 100)
       check(loan > 0, 'Loan amount must be positive')
+      check(v.years > 0 && v.years <= 100, 'Term must be between 0 and 100 years')
       const a = amortize(loan, v.rate, Math.round(v.years * 12), given(v.extra) ? v.extra : 0)
       const z = (x) => (given(x) ? x : 0)
       const pmi = v.down < 20 ? (loan * z(v.pmi)) / 100 / 12 : 0
@@ -73,6 +75,7 @@ export default [
     fields: [F.num('price', 'Vehicle price ($)', 32000), F.num('down', 'Down payment ($)', 4000), F.num('trade', 'Trade-in value ($)', 3000), F.num('tax', 'Sales tax %', 6), F.num('fees', 'Fees ($)', 500), F.num('rate', 'APR %', 7.2), F.num('months', 'Term (months)', 60)],
     run(v) {
       req(v.price, v.rate, v.months)
+      check(v.months > 0 && v.months <= 1200, 'Term must be 1–1200 months')
       const z = (x) => (given(x) ? x : 0)
       const financed = v.price * (1 + z(v.tax) / 100) + z(v.fees) - z(v.down) - z(v.trade)
       check(financed > 0, 'Nothing to finance')
@@ -87,6 +90,7 @@ export default [
       F.sel('n', 'Compounding', [['12', 'Monthly'], ['365', 'Daily'], ['4', 'Quarterly'], ['2', 'Semi-annually'], ['1', 'Annually'], ['cont', 'Continuously']]), F.num('pmt', 'Monthly contribution ($)', 200)],
     run(v) {
       req(v.P, v.rate, v.years)
+      check(v.years > 0 && v.years <= 200, 'Years must be between 0 and 200')
       const r = v.rate / 100, c = given(v.pmt) ? v.pmt : 0
       const growth = (t) => (v.n === 'cont' ? Math.exp(r * t) : (1 + r / +v.n) ** (+v.n * t))
       const im = v.n === 'cont' ? Math.exp(r / 12) - 1 : (1 + r / +v.n) ** (+v.n / 12) - 1

@@ -88,8 +88,11 @@ export default [
       const s = v.op === '-' ? -1 : 1
       const n = (x) => (given(x) ? x : 0)
       let t = parseDate(v.d)
-      t = addMonths(t, s * (n(v.y) * 12 + n(v.m)))
-      t += s * (n(v.w) * 7 + n(v.days)) * DAY
+      const months = s * (n(v.y) * 12 + n(v.m)), days = s * (n(v.w) * 7 + n(v.days))
+      check(Math.abs(months) < 1e5 && Math.abs(days) < 1e8, 'That is too far away to calculate')
+      t = addMonths(t, Math.trunc(months))
+      t += days * DAY
+      check(Number.isFinite(t) && !Number.isNaN(new Date(t).getTime()), 'That date is out of range')
       return [row('Result', longDate(t), { primary: true }), row('ISO date', iso(t))]
     },
   },

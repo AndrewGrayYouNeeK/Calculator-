@@ -89,6 +89,7 @@ export default [
     fields: [F.date('lmp', 'First day of last period', todayISO(new Date(Date.now() - 70 * DAY))), F.num('cycle', 'Cycle length (days)', 28)],
     run(v) {
       const l = parseDate(v.lmp), c = given(v.cycle) ? v.cycle : 28
+      check(c >= 15 && c <= 60, 'Cycle length should be between 15 and 60 days')
       const due = l + (280 + (c - 28)) * DAY
       const conc = l + (14 + (c - 28)) * DAY
       const now = parseDate(todayISO())

@@ -185,10 +185,11 @@ export default [
       req(v.n); check(Number.isSafeInteger(v.n) && v.n >= 2, 'Enter a whole number ≥ 2')
       const f = M.factorize(v.n)
       const sup = (e) => (e === 1 ? '' : String(e).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]))
-      let next = v.n + 1; while (!M.isPrime(next)) next++
+      let next = v.n + 1; while (next <= Number.MAX_SAFE_INTEGER && !M.isPrime(next)) next++
       let prev = v.n - 1; while (prev >= 2 && !M.isPrime(prev)) prev--
+      const nextOk = next <= Number.MAX_SAFE_INTEGER
       const out = [
-        row('Prime?', M.isPrime(v.n) ? 'Yes, ' + fmt(v.n) + ' is prime' : 'No, it is composite', { primary: true }),
+        row('Prime?', M.isPrime(v.n) ? 'Yes, ' + v.n.toLocaleString('en-US') + ' is prime' : 'No, it is composite', { primary: true }),
         row('Prime factorization', f.map(([p, e]) => p + sup(e)).join(' × ')),
         row('Number of divisors', f.reduce((a, [, e]) => a * (e + 1), 1)),
       ]
@@ -197,7 +198,7 @@ export default [
         out.push(row('Sum of divisors', d.reduce((a, b) => a + b, 0)))
         if (d.length <= 200) out.push(row('Divisors', d.join(', ')))
       }
-      out.push(row('Next prime', next), row('Previous prime', prev >= 2 ? fmt(prev) : 'none'))
+      out.push(row('Next prime', nextOk ? next : 'beyond 9,007,199,254,740,991'), row('Previous prime', prev >= 2 ? fmt(prev) : 'none'))
       return out
     },
   },

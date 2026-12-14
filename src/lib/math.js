@@ -41,7 +41,7 @@ export function nPr(n, r) {
   if (!Number.isInteger(n) || !Number.isInteger(r) || n < 0 || r < 0) throw new CalcError('nPr needs non-negative integers')
   if (r > n) return 0
   let x = 1
-  for (let i = n - r + 1; i <= n; i++) x *= i
+  for (let i = n - r + 1; i <= n; i++) { x *= i; if (!Number.isFinite(x)) return Infinity }
   return x
 }
 export function nCr(n, r) {
@@ -49,24 +49,66 @@ export function nCr(n, r) {
   if (r > n) return 0
   r = Math.min(r, n - r)
   let x = 1
-  for (let i = 1; i <= r; i++) x = (x * (n - r + i)) / i
+  for (let i = 1; i <= r; i++) { x = (x * (n - r + i)) / i; if (!Number.isFinite(x)) return Infinity }
   return Math.round(x) === x || x > 2 ** 53 ? x : Math.round(x)
 }
 
+function modPow(b, e, m) {
+  let r = 1n
+  b %= m
+  while (e > 0n) { if (e & 1n) r = (r * b) % m; b = (b * b) % m; e >>= 1n }
+  return r
+}
+/** Deterministic Miller-Rabin for BigInt (exact below 3.3e24, so exact for every safe integer). */
+function isPrimeBig(n) {
+  if (n < 2n) return false
+  for (const p of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) { if (n === p) return true; if (n % p === 0n) return false }
+  let d = n - 1n, r = 0
+  while ((d & 1n) === 0n) { d >>= 1n; r++ }
+  for (const a of [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n]) {
+    let x = modPow(a, d, n)
+    if (x === 1n || x === n - 1n) continue
+    let comp = true
+    for (let i = 1; i < r; i++) { x = (x * x) % n; if (x === n - 1n) { comp = false; break } }
+    if (comp) return false
+  }
+  return true
+}
 export function isPrime(n) {
   if (!Number.isInteger(n) || n < 2) return false
   if (n < 4) return true
   if (n % 2 === 0 || n % 3 === 0) return false
-  for (let i = 5; i * i <= n; i += 6) if (n % i === 0 || n % (i + 2) === 0) return false
-  return true
+  if (n < 1e12) { for (let i = 5; i * i <= n; i += 6) if (n % i === 0 || n % (i + 2) === 0) return false; return true }
+  return isPrimeBig(BigInt(n))
+}
+const bgcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a }
+function rho(n) {
+  if (n % 2n === 0n) return 2n
+  for (let c = 1n; ; c++) {
+    let x = 2n, y = 2n, d = 1n
+    const f = (v) => (v * v + c) % n
+    while (d === 1n) { x = f(x); y = f(f(y)); d = bgcd(x > y ? x - y : y - x, n) }
+    if (d !== n) return d
+  }
 }
 export function factorize(n) {
   if (!Number.isSafeInteger(n) || n < 2) throw new CalcError('Enter a whole number ≥ 2 (up to 9,007,199,254,740,991)')
   const f = []
   const push = (p) => { const last = f[f.length - 1]; if (last && last[0] === p) last[1]++; else f.push([p, 1]) }
   while (n % 2 === 0) { push(2); n /= 2 }
-  for (let i = 3; i * i <= n; i += 2) while (n % i === 0) { push(i); n /= i }
-  if (n > 1) push(n)
+  for (let i = 3; i <= 1000 && i * i <= n; i += 2) while (n % i === 0) { push(i); n /= i }
+  if (n > 1) {
+    // remaining cofactor has no prime factors below 1000: split with Pollard's rho
+    const out = []
+    const split = (m) => {
+      if (m === 1n) return
+      if (isPrimeBig(m)) { out.push(Number(m)); return }
+      const d = rho(m)
+      split(d); split(m / d)
+    }
+    split(BigInt(n))
+    out.sort((a, b) => a - b).forEach(push)
+  }
   return f
 }
 export function divisors(n) {

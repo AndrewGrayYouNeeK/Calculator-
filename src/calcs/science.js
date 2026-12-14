@@ -288,7 +288,7 @@ export default [
     desc: 'Current-limiting resistor for an LED.',
     fields: [F.num('vs', 'Supply voltage (V)', 5), F.num('vf', 'LED forward voltage (V)', 2), F.num('ma', 'LED current (mA)', 20), F.num('n', 'LEDs in series', 1)],
     run(v) {
-      req(v.vs, v.vf, v.ma); const n = given(v.n) ? v.n : 1, I = v.ma / 1000
+      req(v.vs, v.vf, v.ma); check(v.ma > 0, 'LED current must be positive'); const n = given(v.n) ? v.n : 1, I = v.ma / 1000
       const drop = v.vs - v.vf * n; check(drop > 0, 'Supply voltage must exceed the total LED forward voltage')
       const r = drop / I, std = nextE12(r)
       return [row('Resistor', si(r, 'Ω'), { primary: true }), row('Next standard value (E12)', si(std, 'Ω')), row('Resistor power', si(drop * (drop / std), 'W')), row('Actual current with standard', si(drop / std, 'A'))]
